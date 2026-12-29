@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FramePick</string>
+    <string name="subtitle">Compare the sharpness of two shots of the same scene offline.</string>
+    <string name="btn_try_sample">Try sample</string>
+    <string name="btn_choose_photos">Choose two photos</string>
+    <string name="btn_compare_again">Compare again</string>
+    <string name="status_ready">Choose two similar local photos or run the built-in calibration sample.</string>
+    <string name="status_analyzing">Analyzing sharpness off the UI thread…</string>
+    <string name="status_canceled">Selection canceled. Choose two photos or try the built-in sample.</string>
+    <string name="status_wrong_count">Please pick exactly 2 photos (received %1$d).</string>
+    <string name="status_decode_error">Could not read one or both selected items (%1$s). Cloud-only or unsupported files cannot be analyzed offline.</string>
+    <string name="verdict_a_sharper">Photo A looks sharper</string>
+    <string name="verdict_b_sharper">Photo B looks sharper</string>
+    <string name="verdict_tie">Tie — similar sharpness</string>
+    <string name="explanation_a_sharper">Photo A has higher discrete Laplacian variance (%1$.1f vs %2$.1f) on a matching 256×256 center square crop.</string>
+    <string name="explanation_b_sharper">Photo B has higher discrete Laplacian variance (%1$.1f vs %2$.1f) on a matching 256×256 center square crop.</string>
+    <string name="explanation_tie">Scores are within the 5%% tie tolerance (%1$.1f vs %2$.1f), so FramePick reports a tie.</string>
+    <string name="label_photo_a">Photo A</string>
+    <string name="label_photo_b">Photo B</string>
+    <string name="score_format">Score %1$.1f</string>
+    <string name="caution_heading">When the score can mislead</string>
+    <string name="caution_body">This score is the variance of the discrete Laplacian on grayscale pixels—not a learned focus model. Heavy sensor noise, dense texture, or different framing can raise the score even on a softer photo. Compare two shots of the same scene.</string>
+    <string name="cd_photo_a">Preview of candidate Photo A</string>
+    <string name="cd_photo_b">Preview of candidate Photo B</string>
+</resources>
