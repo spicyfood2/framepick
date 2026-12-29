@@ -1,5 +1,7 @@
 package io.github.spicyfood2.framepick
 
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -14,8 +16,12 @@ import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.spicyfood2.framepick.analysis.SharpnessAnalyzer
+import io.github.spicyfood2.framepick.imaging.ImageLoader
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.not
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -32,6 +38,7 @@ class MainActivityInstrumentedTest {
             if (visible) return
             SystemClock.sleep(100)
         }
+        throw AssertionError("Timed out after ${timeoutMs}ms waiting for resultContainer to become visible.")
     }
 
     private fun waitForStatusContaining(
@@ -49,6 +56,7 @@ class MainActivityInstrumentedTest {
             if (matched) return
             SystemClock.sleep(100)
         }
+        throw AssertionError("Timed out after ${timeoutMs}ms waiting for statusText to contain '$substring'.")
     }
 
     private fun captureEmulatorScreenshot(filename: String) {
@@ -107,5 +115,23 @@ class MainActivityInstrumentedTest {
             onView(withId(R.id.statusText)).check(matches(withText(containsString("Could not read"))))
             onView(withId(R.id.resultContainer)).check(matches(not(isDisplayed())))
         }
+    }
+
+    @Test
+    fun prepareBitmapHandlesNonSquare256pxAndSquare256pxWithoutRecycleCrash() {
+        val nonSquare256 = Bitmap.createBitmap(400, 256, Bitmap.Config.ARGB_8888)
+        nonSquare256.eraseColor(Color.DKGRAY)
+        val cand1 = ImageLoader.prepareBitmap(nonSquare256)
+        assertFalse(cand1.previewBitmap.isRecycled)
+        assertEquals(SharpnessAnalyzer.ANALYSIS_SIZE, cand1.analysisImage.width)
+        assertEquals(SharpnessAnalyzer.ANALYSIS_SIZE, cand1.analysisImage.height)
+        cand1.previewBitmap.recycle()
+
+        val square256 = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+        square256.eraseColor(Color.GRAY)
+        val cand2 = ImageLoader.prepareBitmap(square256)
+        assertFalse(cand2.previewBitmap.isRecycled)
+        assertEquals(0.0, SharpnessAnalyzer.laplacianVariance(cand2.analysisImage), 1e-9)
+        cand2.previewBitmap.recycle()
     }
 }

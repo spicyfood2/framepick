@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
 import androidx.annotation.DrawableRes
+import androidx.annotation.VisibleForTesting
 import androidx.exifinterface.media.ExifInterface
 import io.github.spicyfood2.framepick.analysis.SharpnessAnalyzer
 import java.io.IOException
@@ -15,9 +16,9 @@ import kotlin.math.min
 /**
  * Bounded, EXIF-aware image loader for offline comparison.
  *
- * Every candidate is decoded at a bounded thumbnail resolution, rotated according
- * to its EXIF orientation tag, center-cropped to a square, and scaled to a shared
- * 256x256 analysis grid so both candidates are evaluated like-for-like.
+ * Every candidate is decoded at a bounded thumbnail resolution (<= 1024 px longest side),
+ * rotated according to its EXIF orientation tag, center-cropped to a square, and scaled
+ * to a shared 256x256 analysis grid so both candidates are evaluated like-for-like.
  */
 object ImageLoader {
 
@@ -29,16 +30,32 @@ object ImageLoader {
     )
 
     fun loadFromDrawable(resources: Resources, @DrawableRes resId: Int): PreparedCandidate {
-        val raw = BitmapFactory.decodeResource(resources, resId)
-            ?: throw IOException("Unable to decode built-in sample drawable.")
+        val opts = BitmapFactory.Options().apply {
+            inScaled = false
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val raw = BitmapFactory.decodeResource(resources, resId, opts)
+            ?: throw IOException("Unable to decode built-in sample image.")
         return prepareBitmap(raw)
     }
 
     fun loadFromUri(resolver: ContentResolver, uri: Uri): PreparedCandidate {
+        if (uri.scheme != ContentResolver.SCHEME_CONTENT) {
+            throw IOException("Only local photo picker items are supported.")
+        }
+
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, bounds)
-        } ?: throw IOException("Selected item could not be opened locally.")
+        try {
+            resolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, bounds)
+            } ?: throw IOException("Selected item could not be opened locally.")
+        } catch (err: IOException) {
+            throw err
+        } catch (_: SecurityException) {
+            throw IOException("Permission to read the selected item was denied.")
+        } catch (_: Exception) {
+            throw IOException("Selected item could not be accessed offline.")
+        }
 
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
             throw IOException("Unsupported or unreadable image format.")
@@ -48,21 +65,31 @@ object ImageLoader {
             inSampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, MAX_DECODE_SIDE)
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
-        val decoded = resolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, decodeOpts)
-        } ?: throw IOException("Failed to decode image pixels.")
+        val decoded = try {
+            resolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, decodeOpts)
+            }
+        } catch (_: Exception) {
+            null
+        } ?: throw IOException("Failed to decode image pixels offline.")
 
         val orientation = readExifOrientation(resolver, uri)
-        val oriented = applyOrientation(decoded, orientation)
-        if (oriented !== decoded) {
+        val oriented = try {
+            applyOrientation(decoded, orientation)
+        } catch (err: Exception) {
+            if (!decoded.isRecycled) decoded.recycle()
+            throw IOException("Failed to apply image orientation.", err)
+        }
+        if (oriented !== decoded && !decoded.isRecycled) {
             decoded.recycle()
         }
         return prepareBitmap(oriented)
     }
 
     internal fun computeInSampleSize(width: Int, height: Int, maxSide: Int): Int {
+        require(maxSide > 0) { "maxSide must be positive." }
         var sample = 1
-        while ((width / sample) > maxSide * 2 || (height / sample) > maxSide * 2) {
+        while ((width / sample) > maxSide || (height / sample) > maxSide) {
             sample *= 2
         }
         return sample
@@ -102,23 +129,44 @@ object ImageLoader {
         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
     }
 
-    private fun prepareBitmap(source: Bitmap): PreparedCandidate {
-        val side = min(source.width, source.height)
-        if (side < SharpnessAnalyzer.MIN_DIMENSION) {
-            throw IOException("Image is too small to compute Laplacian sharpness.")
-        }
-        val offsetX = (source.width - side) / 2
-        val offsetY = (source.height - side) / 2
-        val cropped = Bitmap.createBitmap(source, offsetX, offsetY, side, side)
-        val analysisSize = SharpnessAnalyzer.ANALYSIS_SIZE
-        val scaled = Bitmap.createScaledBitmap(cropped, analysisSize, analysisSize, true)
-        if (cropped !== source) {
-            cropped.recycle()
-        }
+    @VisibleForTesting
+    internal fun prepareBitmap(source: Bitmap): PreparedCandidate {
+        var cropped: Bitmap? = null
+        var scaled: Bitmap? = null
+        try {
+            val side = min(source.width, source.height)
+            if (side < SharpnessAnalyzer.MIN_DIMENSION) {
+                throw IOException("Image is too small to compute Laplacian sharpness.")
+            }
+            val offsetX = (source.width - side) / 2
+            val offsetY = (source.height - side) / 2
+            cropped = Bitmap.createBitmap(source, offsetX, offsetY, side, side)
+            val analysisSize = SharpnessAnalyzer.ANALYSIS_SIZE
+            scaled = Bitmap.createScaledBitmap(cropped, analysisSize, analysisSize, true)
 
-        val argb = IntArray(analysisSize * analysisSize)
-        scaled.getPixels(argb, 0, analysisSize, 0, 0, analysisSize, analysisSize)
-        val gray = SharpnessAnalyzer.argbToGrayscale(argb, analysisSize, analysisSize)
-        return PreparedCandidate(previewBitmap = scaled, analysisImage = gray)
+            val argb = IntArray(analysisSize * analysisSize)
+            scaled.getPixels(argb, 0, analysisSize, 0, 0, analysisSize, analysisSize)
+            val gray = SharpnessAnalyzer.argbToGrayscale(argb, analysisSize, analysisSize)
+
+            // Safely recycle intermediates without touching `scaled` (which may alias `cropped` or `source`).
+            if (cropped !== source && cropped !== scaled && !cropped.isRecycled) {
+                cropped.recycle()
+            }
+            if (source !== scaled && !source.isRecycled) {
+                source.recycle()
+            }
+            return PreparedCandidate(previewBitmap = scaled, analysisImage = gray)
+        } catch (err: Exception) {
+            if (scaled != null && scaled !== cropped && scaled !== source && !scaled.isRecycled) {
+                scaled.recycle()
+            }
+            if (cropped != null && cropped !== source && !cropped.isRecycled) {
+                cropped.recycle()
+            }
+            if (!source.isRecycled) {
+                source.recycle()
+            }
+            throw err
+        }
     }
 }

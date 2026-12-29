@@ -9,13 +9,15 @@
     <string name="status_analyzing">Analyzing sharpness off the UI thread…</string>
     <string name="status_canceled">Selection canceled. Choose two photos or try the built-in sample.</string>
     <string name="status_wrong_count">Please pick exactly 2 photos (received %1$d).</string>
+    <string name="status_no_picker">No photo or document picker is available on this device.</string>
     <string name="status_decode_error">Could not read one or both selected items (%1$s). Cloud-only or unsupported files cannot be analyzed offline.</string>
+    <string name="reason_unreadable_file">Unsupported or inaccessible local file.</string>
     <string name="verdict_a_sharper">Photo A looks sharper</string>
     <string name="verdict_b_sharper">Photo B looks sharper</string>
     <string name="verdict_tie">Tie — similar sharpness</string>
     <string name="explanation_a_sharper">Photo A has higher discrete Laplacian variance (%1$.1f vs %2$.1f) on a matching 256×256 center square crop.</string>
     <string name="explanation_b_sharper">Photo B has higher discrete Laplacian variance (%1$.1f vs %2$.1f) on a matching 256×256 center square crop.</string>
-    <string name="explanation_tie">Scores are within the 5%% tie tolerance (%1$.1f vs %2$.1f), so FramePick reports a tie.</string>
+    <string name="explanation_tie">Scores are within the tie tolerance (5%% or ≤ 1.0: %1$.1f vs %2$.1f), so FramePick reports a tie.</string>
     <string name="label_photo_a">Photo A</string>
     <string name="label_photo_b">Photo B</string>
     <string name="score_format">Score %1$.1f</string>

@@ -5,9 +5,11 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg_primary"
+    android:clipToPadding="false"
     android:fillViewport="true">
 
     <LinearLayout
+        android:id="@+id/contentContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
@@ -17,6 +19,7 @@
             android:id="@+id/titleText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:accessibilityHeading="true"
             android:text="@string/app_name"
             android:textColor="@color/text_primary"
             android:textSize="28sp"
@@ -36,14 +39,16 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
+            android:baselineAligned="false"
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnTrySample"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
+                android:gravity="center"
                 android:minHeight="48dp"
                 android:text="@string/btn_try_sample"
                 android:textColor="@color/text_on_accent"
@@ -53,25 +58,36 @@
                 android:id="@+id/btnChoosePhotos"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
+                android:gravity="center"
                 android:minHeight="48dp"
                 android:text="@string/btn_choose_photos"
                 android:textColor="@color/text_primary"
                 app:strokeColor="@color/accent_violet" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/statusText"
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/statusCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:background="@color/bg_surface"
-            android:padding="12dp"
-            android:text="@string/status_ready"
-            android:textColor="@color/text_secondary"
-            android:textSize="14sp" />
+            app:cardBackgroundColor="@color/bg_surface"
+            app:cardCornerRadius="12dp"
+            app:strokeColor="@color/stroke_subtle"
+            app:strokeWidth="1dp">
+
+            <TextView
+                android:id="@+id/statusText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityLiveRegion="polite"
+                android:padding="14dp"
+                android:text="@string/status_ready"
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp" />
+        </com.google.android.material.card.MaterialCardView>
 
         <LinearLayout
             android:id="@+id/resultContainer"
@@ -99,6 +115,8 @@
                         android:id="@+id/verdictText"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:accessibilityHeading="true"
+                        android:accessibilityLiveRegion="polite"
                         android:textColor="@color/accent_mint"
                         android:textSize="22sp"
                         android:textStyle="bold" />
@@ -141,7 +159,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="156dp"
                             android:contentDescription="@string/cd_photo_a"
-                            android:scaleType="centerCrop" />
+                            android:scaleType="fitCenter" />
 
                         <TextView
                             android:id="@+id/labelA"
@@ -185,7 +203,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="156dp"
                             android:contentDescription="@string/cd_photo_b"
-                            android:scaleType="centerCrop" />
+                            android:scaleType="fitCenter" />
 
                         <TextView
                             android:id="@+id/labelB"
@@ -228,6 +246,7 @@
                         android:id="@+id/cautionHeading"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:accessibilityHeading="true"
                         android:text="@string/caution_heading"
                         android:textColor="@color/accent_amber"
                         android:textSize="14sp"

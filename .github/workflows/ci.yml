@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up JDK 17
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -39,7 +41,7 @@ jobs:
           test -f "$MANIFEST"
           echo "=== Merged AndroidManifest.xml ==="
           cat "$MANIFEST"
-          for perm in "android.permission.INTERNET" "android.permission.READ_MEDIA_IMAGES" "android.permission.READ_EXTERNAL_STORAGE" "android.permission.WRITE_EXTERNAL_STORAGE"; do
+          for perm in "android.permission.INTERNET" "android.permission.READ_MEDIA_IMAGES" "android.permission.READ_MEDIA_VISUAL_USER_SELECTED" "android.permission.READ_EXTERNAL_STORAGE" "android.permission.WRITE_EXTERNAL_STORAGE"; do
             if grep -q "$perm" "$MANIFEST"; then
               echo "ERROR: Forbidden permission found in merged manifest: $perm"
               exit 1
@@ -70,6 +72,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up JDK 17
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
