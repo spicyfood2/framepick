@@ -1,7 +1,7 @@
 package io.github.spicyfood2.framepick
 
-import android.graphics.Bitmap
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.View
 import androidx.test.core.app.ActivityScenario
@@ -18,8 +18,6 @@ import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.not
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.io.FileOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class MainActivityInstrumentedTest {
@@ -56,13 +54,8 @@ class MainActivityInstrumentedTest {
     private fun captureEmulatorScreenshot(filename: String) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.waitForIdleSync()
-        val shot = instrumentation.uiAutomation.takeScreenshot() ?: return
-        val dir = instrumentation.targetContext.getExternalFilesDir(null) ?: return
-        val outFile = File(dir, filename)
-        FileOutputStream(outFile).use { stream ->
-            shot.compress(Bitmap.CompressFormat.PNG, 100, stream)
-        }
-        shot.recycle()
+        val pfd = instrumentation.uiAutomation.executeShellCommand("screencap -p /data/local/tmp/$filename")
+        ParcelFileDescriptor.AutoCloseInputStream(pfd).use { it.readBytes() }
     }
 
     @Test
