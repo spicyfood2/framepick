@@ -44,6 +44,9 @@ jobs:
         run: |
           if [ -f app/build/reports/lint-results-debug.txt ]; then
             cat app/build/reports/lint-results-debug.txt
+            grep -E 'Error:|Warning:' app/build/reports/lint-results-debug.txt | head -n 10 | while IFS= read -r line; do
+              echo "::error title=Android Lint::${line}"
+            done
           fi
 
       - name: Upload Android lint report on failure
