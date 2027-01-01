@@ -10,6 +10,7 @@ import androidx.appcompat.widget.AppCompatImageView
 import androidx.core.content.ContextCompat
 import io.github.spicyfood2.framepick.R
 import io.github.spicyfood2.framepick.analysis.SharpnessAnalyzer
+import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -76,8 +77,10 @@ class RoiImageView @JvmOverloads constructor(
         val boxSide = minSide * roi.fraction
         val cx = imageBounds.left + roi.centerX.coerceIn(0f, 1f) * imageBounds.width()
         val cy = imageBounds.top + roi.centerY.coerceIn(0f, 1f) * imageBounds.height()
-        val left = (cx - boxSide / 2f).coerceIn(imageBounds.left, imageBounds.right - boxSide)
-        val top = (cy - boxSide / 2f).coerceIn(imageBounds.top, imageBounds.bottom - boxSide)
+        val maxLeft = max(imageBounds.left, imageBounds.right - boxSide)
+        val maxTop = max(imageBounds.top, imageBounds.bottom - boxSide)
+        val left = (cx - boxSide / 2f).coerceIn(imageBounds.left, maxLeft)
+        val top = (cy - boxSide / 2f).coerceIn(imageBounds.top, maxTop)
 
         roiDrawRect.set(left, top, left + boxSide, top + boxSide)
         canvas.drawRect(roiDrawRect, fillPaint)

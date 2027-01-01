@@ -64,6 +64,10 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
+        ViewCompat.setAccessibilityHeading(binding.titleText, true)
+        ViewCompat.setAccessibilityHeading(binding.verdictText, true)
+        ViewCompat.setAccessibilityHeading(binding.cautionHeading, true)
+
         binding.btnTrySample.setOnClickListener {
             viewModel.runBuiltInSample(
                 resources = applicationContext.resources,
