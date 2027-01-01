@@ -1,5 +1,6 @@
 package io.github.spicyfood2.framepick.analysis
 
+import io.github.spicyfood2.framepick.ComparisonSwap
 import io.github.spicyfood2.framepick.imaging.ImageLoader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -229,5 +230,41 @@ class SharpnessAnalyzerTest {
             SelectionValidator.Outcome.ValidPair("a", "b"),
             SelectionValidator.validate(listOf("a", "b")),
         )
+    }
+
+    @Test
+    fun swapAntisymmetryInvolutionTieReflexivityAndVarianceNonNegativityHoldAcrossRandomPairs() {
+        val rng = Random(2027)
+        val size = 16
+        repeat(50) {
+            val lumA = DoubleArray(size * size) { rng.nextDouble(0.0, 255.0) }
+            val lumB = DoubleArray(size * size) { rng.nextDouble(0.0, 255.0) }
+            val imgA = SharpnessAnalyzer.GrayscaleImage(size, size, lumA)
+            val imgB = SharpnessAnalyzer.GrayscaleImage(size, size, lumB)
+
+            // Non-negativity & finiteness of Welford Laplacian variance
+            val varA = SharpnessAnalyzer.laplacianVariance(imgA)
+            val varB = SharpnessAnalyzer.laplacianVariance(imgB)
+            assertTrue("Variance must be finite and >= 0 (got $varA)", varA.isFinite() && varA >= 0.0)
+            assertTrue("Variance must be finite and >= 0 (got $varB)", varB.isFinite() && varB >= 0.0)
+
+            // Tie reflexivity: compare(A, A) == TIE and swap(compare(A, A)).winner == TIE
+            val selfComp = SharpnessAnalyzer.compare(imgA, imgA)
+            assertEquals(SharpnessAnalyzer.Winner.TIE, selfComp.winner)
+            assertEquals(SharpnessAnalyzer.Winner.TIE, ComparisonSwap.swapResult(selfComp).winner)
+
+            // Antisymmetry: swap(compare(A, B)) == compare(B, A)
+            val ab = SharpnessAnalyzer.compare(imgA, imgB)
+            val ba = SharpnessAnalyzer.compare(imgB, imgA)
+            val swapped = ComparisonSwap.swapResult(ab)
+            assertEquals(ba.winner, swapped.winner)
+            assertEquals(ba.scoreA, swapped.scoreA, 1e-12)
+            assertEquals(ba.scoreB, swapped.scoreB, 1e-12)
+            assertEquals(ba.relativeDelta, swapped.relativeDelta, 1e-12)
+
+            // Involution: swap(swap(R)) == R
+            val doubleSwapped = ComparisonSwap.swapResult(swapped)
+            assertEquals(ab, doubleSwapped)
+        }
     }
 }

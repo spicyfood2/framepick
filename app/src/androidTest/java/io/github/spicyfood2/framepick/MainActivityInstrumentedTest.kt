@@ -83,6 +83,19 @@ class MainActivityInstrumentedTest {
 
             captureEmulatorScreenshot("framepick-emulator-demo.png")
 
+            // Swap A / B flips verdict from Photo A to Photo B and back again.
+            onView(withId(R.id.btnSwapCandidates)).perform(scrollTo(), click())
+            onView(withId(R.id.verdictText)).check(matches(withText(R.string.verdict_b_sharper)))
+
+            // Simulate configuration change (rotation): ViewModel retains swapped comparison state.
+            scenario.recreate()
+            onView(withId(R.id.resultContainer)).check(matches(isDisplayed()))
+            onView(withId(R.id.verdictText)).check(matches(withText(R.string.verdict_b_sharper)))
+
+            // Swapping a second time restores the original verdict.
+            onView(withId(R.id.btnSwapCandidates)).perform(scrollTo(), click())
+            onView(withId(R.id.verdictText)).check(matches(withText(R.string.verdict_a_sharper)))
+
             onView(withId(R.id.btnCompareAgain)).perform(scrollTo(), click())
             onView(withId(R.id.resultContainer)).check(matches(not(isDisplayed())))
             onView(withId(R.id.statusText)).check(matches(withText(R.string.status_ready)))

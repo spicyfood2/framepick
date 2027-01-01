@@ -9,18 +9,14 @@ import android.view.View
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import io.github.spicyfood2.framepick.analysis.SelectionValidator
 import io.github.spicyfood2.framepick.analysis.SharpnessAnalyzer
 import io.github.spicyfood2.framepick.databinding.ActivityMainBinding
-import io.github.spicyfood2.framepick.imaging.ImageLoader
-import java.io.IOException
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicLong
 
 class MainActivity : AppCompatActivity() {
 
@@ -33,8 +29,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private lateinit var binding: ActivityMainBinding
-    private val worker: ExecutorService = Executors.newSingleThreadExecutor()
-    private val activeRequestId = AtomicLong(0L)
+    private val viewModel: ComparisonViewModel by viewModels()
 
     private val photoPickerLauncher =
         registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(2)) { uris ->
@@ -69,15 +64,20 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
-        binding.btnTrySample.setOnClickListener { runBuiltInSample() }
+        binding.btnTrySample.setOnClickListener {
+            viewModel.runBuiltInSample(
+                resources = applicationContext.resources,
+                sharpResId = R.drawable.sample_sharp,
+                softResId = R.drawable.sample_soft,
+            )
+        }
         binding.btnChoosePhotos.setOnClickListener { launchPhotoSelection() }
-        binding.btnCompareAgain.setOnClickListener { resetComparison() }
-    }
+        binding.btnSwapCandidates.setOnClickListener { viewModel.swapCandidates() }
+        binding.btnCompareAgain.setOnClickListener { viewModel.reset() }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        activeRequestId.incrementAndGet()
-        worker.shutdownNow()
+        viewModel.uiState.observe(this) { state ->
+            renderState(state)
+        }
     }
 
     private fun launchPhotoSelection() {
@@ -90,111 +90,81 @@ class MainActivity : AppCompatActivity() {
                 documentPickerLauncher.launch(arrayOf("image/*"))
             }
         } catch (_: ActivityNotFoundException) {
-            binding.resultContainer.visibility = View.GONE
-            binding.statusCard.visibility = View.VISIBLE
-            binding.statusText.text = getString(R.string.status_no_picker)
+            viewModel.showNoPickerError()
         }
     }
 
     @VisibleForTesting
     internal fun handleSelectedUris(uris: List<Uri>) {
-        when (val outcome = SelectionValidator.validate(uris)) {
-            SelectionValidator.Outcome.Canceled -> {
-                activeRequestId.incrementAndGet()
+        viewModel.handleSelectedUris(applicationContext.contentResolver, uris)
+    }
+
+    private fun renderState(state: ComparisonUiState) {
+        when (state) {
+            ComparisonUiState.Idle -> {
+                setActionButtonsEnabled(enabled = true)
+                clearPreviewBitmaps()
                 binding.resultContainer.visibility = View.GONE
+                binding.loadingProgress.visibility = View.GONE
                 binding.statusCard.visibility = View.VISIBLE
-                binding.statusText.text = getString(R.string.status_canceled)
+                applyStatusStyle(isError = false)
+                binding.statusText.text = getString(R.string.status_ready)
             }
-            is SelectionValidator.Outcome.WrongCount -> {
-                activeRequestId.incrementAndGet()
+            ComparisonUiState.Loading -> {
+                setActionButtonsEnabled(enabled = false)
+                clearPreviewBitmaps()
                 binding.resultContainer.visibility = View.GONE
+                binding.loadingProgress.visibility = View.VISIBLE
                 binding.statusCard.visibility = View.VISIBLE
-                binding.statusText.text = getString(R.string.status_wrong_count, outcome.actualCount)
+                applyStatusStyle(isError = false)
+                binding.statusText.text = getString(R.string.status_analyzing)
             }
-            is SelectionValidator.Outcome.ValidPair -> {
-                analyzePair(
-                    loader = {
-                        val first = ImageLoader.loadFromUri(contentResolver, outcome.first)
-                        val second = try {
-                            ImageLoader.loadFromUri(contentResolver, outcome.second)
-                        } catch (err: Exception) {
-                            if (!first.previewBitmap.isRecycled) first.previewBitmap.recycle()
-                            throw err
-                        }
-                        first to second
-                    },
-                )
+            is ComparisonUiState.Error -> {
+                setActionButtonsEnabled(enabled = true)
+                clearPreviewBitmaps()
+                binding.resultContainer.visibility = View.GONE
+                binding.loadingProgress.visibility = View.GONE
+                binding.statusCard.visibility = View.VISIBLE
+                applyStatusStyle(isError = true)
+                binding.statusText.text = formatErrorMessage(state.kind)
+            }
+            is ComparisonUiState.Success -> {
+                setActionButtonsEnabled(enabled = true)
+                binding.loadingProgress.visibility = View.GONE
+                binding.statusCard.visibility = View.GONE
+                renderResult(state)
             }
         }
     }
 
-    private fun runBuiltInSample() {
-        analyzePair(
-            loader = {
-                val sharp = ImageLoader.loadFromDrawable(resources, R.drawable.sample_sharp)
-                val soft = try {
-                    ImageLoader.loadFromDrawable(resources, R.drawable.sample_soft)
-                } catch (err: Exception) {
-                    if (!sharp.previewBitmap.isRecycled) sharp.previewBitmap.recycle()
-                    throw err
-                }
-                sharp to soft
-            },
+    private fun formatErrorMessage(kind: ErrorKind): String = when (kind) {
+        ErrorKind.Canceled -> getString(R.string.status_canceled)
+        is ErrorKind.WrongCount -> getString(R.string.status_wrong_count, kind.actualCount)
+        ErrorKind.NoPicker -> getString(R.string.status_no_picker)
+        is ErrorKind.DecodeFailed -> {
+            val safeReason = kind.reason?.takeIf { it.isNotBlank() }
+                ?: getString(R.string.reason_unreadable_file)
+            getString(R.string.status_decode_error, safeReason)
+        }
+    }
+
+    private fun applyStatusStyle(isError: Boolean) {
+        val strokeColor = ContextCompat.getColor(
+            this,
+            if (isError) R.color.accent_amber else R.color.stroke_subtle,
         )
+        val textColor = ContextCompat.getColor(
+            this,
+            if (isError) R.color.accent_amber else R.color.text_secondary,
+        )
+        binding.statusCard.strokeColor = strokeColor
+        binding.statusText.setTextColor(textColor)
     }
 
-    private fun analyzePair(
-        loader: () -> Pair<ImageLoader.PreparedCandidate, ImageLoader.PreparedCandidate>,
-    ) {
-        if (worker.isShutdown) return
-        val requestId = activeRequestId.incrementAndGet()
-        setBusy(true)
-        binding.resultContainer.visibility = View.GONE
-        binding.statusText.text = getString(R.string.status_analyzing)
-
-        worker.execute {
-            try {
-                val (first, second) = loader()
-                if (activeRequestId.get() != requestId) {
-                    if (!first.previewBitmap.isRecycled) first.previewBitmap.recycle()
-                    if (!second.previewBitmap.isRecycled) second.previewBitmap.recycle()
-                    return@execute
-                }
-                val comparison = SharpnessAnalyzer.compare(first.analysisImage, second.analysisImage)
-                runOnUiThread {
-                    if (isDestroyed || isFinishing || activeRequestId.get() != requestId) {
-                        if (!first.previewBitmap.isRecycled) first.previewBitmap.recycle()
-                        if (!second.previewBitmap.isRecycled) second.previewBitmap.recycle()
-                        return@runOnUiThread
-                    }
-                    setBusy(false)
-                    renderResult(first, second, comparison)
-                }
-            } catch (err: Exception) {
-                val safeReason = when (err) {
-                    is IOException -> err.message ?: getString(R.string.reason_unreadable_file)
-                    else -> getString(R.string.reason_unreadable_file)
-                }
-                runOnUiThread {
-                    if (isDestroyed || isFinishing || activeRequestId.get() != requestId) {
-                        return@runOnUiThread
-                    }
-                    setBusy(false)
-                    binding.resultContainer.visibility = View.GONE
-                    binding.statusCard.visibility = View.VISIBLE
-                    binding.statusText.text = getString(R.string.status_decode_error, safeReason)
-                }
-            }
-        }
-    }
-
-    private fun renderResult(
-        first: ImageLoader.PreparedCandidate,
-        second: ImageLoader.PreparedCandidate,
-        result: SharpnessAnalyzer.ComparisonResult,
-    ) {
-        binding.imageA.setImageBitmap(first.previewBitmap)
-        binding.imageB.setImageBitmap(second.previewBitmap)
+    private fun renderResult(state: ComparisonUiState.Success) {
+        val result = state.result
+        binding.imageA.setImageBitmap(state.first.previewBitmap)
+        binding.imageB.setImageBitmap(state.second.previewBitmap)
         binding.scoreAText.text = getString(R.string.score_format, result.scoreA)
         binding.scoreBText.text = getString(R.string.score_format, result.scoreB)
 
@@ -216,24 +186,18 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        binding.statusCard.visibility = View.GONE
         binding.resultContainer.visibility = View.VISIBLE
     }
 
-    private fun resetComparison() {
-        activeRequestId.incrementAndGet()
-        setBusy(false)
+    private fun clearPreviewBitmaps() {
         binding.imageA.setImageDrawable(null)
         binding.imageB.setImageDrawable(null)
-        binding.resultContainer.visibility = View.GONE
-        binding.statusCard.visibility = View.VISIBLE
-        binding.statusText.text = getString(R.string.status_ready)
     }
 
-    private fun setBusy(busy: Boolean) {
-        binding.btnTrySample.isEnabled = !busy
-        binding.btnChoosePhotos.isEnabled = !busy
-        binding.btnCompareAgain.isEnabled = !busy
-        binding.statusCard.visibility = View.VISIBLE
+    private fun setActionButtonsEnabled(enabled: Boolean) {
+        binding.btnTrySample.isEnabled = enabled
+        binding.btnChoosePhotos.isEnabled = enabled
+        binding.btnSwapCandidates.isEnabled = enabled
+        binding.btnCompareAgain.isEnabled = enabled
     }
 }

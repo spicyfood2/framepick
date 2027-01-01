@@ -4,6 +4,7 @@
     <string name="subtitle">Compare the sharpness of two shots of the same scene offline.</string>
     <string name="btn_try_sample">Try sample</string>
     <string name="btn_choose_photos">Choose two photos</string>
+    <string name="btn_swap_ab">Swap A / B</string>
     <string name="btn_compare_again">Compare again</string>
     <string name="status_ready">Choose two similar local photos or run the built-in calibration sample.</string>
     <string name="status_analyzing">Analyzing sharpness off the UI thread…</string>
@@ -25,4 +26,5 @@
     <string name="caution_body">This score is the variance of the discrete Laplacian on grayscale pixels—not a learned focus model. Heavy sensor noise, dense texture, or different framing can raise the score even on a softer photo. Compare two shots of the same scene.</string>
     <string name="cd_photo_a">Preview of candidate Photo A</string>
     <string name="cd_photo_b">Preview of candidate Photo B</string>
+    <string name="cd_loading_progress">Analyzing image sharpness</string>
 </resources>
