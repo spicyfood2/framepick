@@ -267,4 +267,65 @@ class SharpnessAnalyzerTest {
             assertEquals(ab, doubleSwapped)
         }
     }
+
+    @Test
+    fun roiClampBoundsHoldAcrossArbitraryAndOutOfRangeCoordinates() {
+        val rng = Random(202705)
+        repeat(100) {
+            val cx = rng.nextDouble(-2.5, 3.5).toFloat()
+            val cy = rng.nextDouble(-2.5, 3.5).toFloat()
+            val frac = rng.nextDouble(0.05, 1.0).toFloat()
+            val rect = SharpnessAnalyzer.computeRoiRect(
+                256,
+                256,
+                SharpnessAnalyzer.RoiSelection(cx, cy, frac),
+            )
+            assertTrue("ROI size must be >= MIN_DIMENSION", rect.size >= SharpnessAnalyzer.MIN_DIMENSION)
+            assertTrue("ROI size must be <= 256", rect.size <= 256)
+            assertTrue("ROI left out of bounds: $rect", rect.left >= 0 && rect.left + rect.size <= 256)
+            assertTrue("ROI top out of bounds: $rect", rect.top >= 0 && rect.top + rect.size <= 256)
+        }
+        // Null ROI returns the original image unchanged.
+        val sample = sharpStripePattern(64)
+        assertEquals(sample, SharpnessAnalyzer.extractRoi(sample, null))
+    }
+
+    @Test
+    fun sharedRoiCropFlipsWinnerForOffCenterSubjectAndPreservesSwapSymmetry() {
+        val size = 64
+        // Photo A: sharp pattern only in top-left quadrant (0..31, 0..31); flat elsewhere.
+        val lumA = DoubleArray(size * size) { idx ->
+            val x = idx % size
+            val y = idx / size
+            if (x < 32 && y < 32) {
+                if ((x / 2) % 2 == 0) 230.0 else 25.0
+            } else {
+                128.0
+            }
+        }
+        // Photo B: stronger sharp pattern only in bottom-right quadrant (32..63, 32..63); flat top-left.
+        val lumB = DoubleArray(size * size) { idx ->
+            val x = idx % size
+            val y = idx / size
+            if (x >= 32 && y >= 32) {
+                if ((x + y) % 2 == 0) 245.0 else 10.0
+            } else {
+                128.0
+            }
+        }
+        val imgA = SharpnessAnalyzer.GrayscaleImage(size, size, lumA)
+        val imgB = SharpnessAnalyzer.GrayscaleImage(size, size, lumB)
+
+        // Full-frame comparison favors Photo B (higher global variance in bottom-right).
+        assertEquals(SharpnessAnalyzer.Winner.SECOND, SharpnessAnalyzer.compare(imgA, imgB).winner)
+
+        // Selecting top-left ROI isolates Photo A's off-center sharp subject and flips winner to FIRST.
+        val topLeftRoi = SharpnessAnalyzer.RoiSelection(0.2f, 0.2f, 0.5f)
+        val roiAB = SharpnessAnalyzer.compare(imgA, imgB, roi = topLeftRoi)
+        val roiBA = SharpnessAnalyzer.compare(imgB, imgA, roi = topLeftRoi)
+        assertEquals(SharpnessAnalyzer.Winner.FIRST, roiAB.winner)
+        assertEquals(0.0, roiAB.scoreB, 1e-9)
+        // Swap symmetry holds under custom ROI.
+        assertEquals(roiBA, ComparisonSwap.swapResult(roiAB))
+    }
 }

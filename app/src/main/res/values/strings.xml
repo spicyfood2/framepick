@@ -6,6 +6,11 @@
     <string name="btn_choose_photos">Choose two photos</string>
     <string name="btn_swap_ab">Swap A / B</string>
     <string name="btn_compare_again">Compare again</string>
+    <string name="btn_reset_roi">Reset focus</string>
+    <string name="roi_default_hint">Tap either photo to inspect a shared focus region.</string>
+    <string name="roi_active_hint">Comparing selected 128×128 focus region. Tap anywhere to move.</string>
+    <string name="region_center_square">matching 256×256 center square crop</string>
+    <string name="region_selected_roi">matching 128×128 selected focus region</string>
     <string name="status_ready">Choose two similar local photos or run the built-in calibration sample.</string>
     <string name="status_analyzing">Analyzing sharpness off the UI thread…</string>
     <string name="status_canceled">Selection canceled. Choose two photos or try the built-in sample.</string>
@@ -16,8 +21,8 @@
     <string name="verdict_a_sharper">Photo A looks sharper</string>
     <string name="verdict_b_sharper">Photo B looks sharper</string>
     <string name="verdict_tie">Tie — similar sharpness</string>
-    <string name="explanation_a_sharper">Photo A has higher discrete Laplacian variance (%1$.1f vs %2$.1f) on a matching 256×256 center square crop.</string>
-    <string name="explanation_b_sharper">Photo B has higher discrete Laplacian variance (%1$.1f vs %2$.1f) on a matching 256×256 center square crop.</string>
+    <string name="explanation_a_sharper">Photo A has higher discrete Laplacian variance (%1$.1f vs %2$.1f) on a %3$s.</string>
+    <string name="explanation_b_sharper">Photo B has higher discrete Laplacian variance (%1$.1f vs %2$.1f) on a %3$s.</string>
     <string name="explanation_tie">Scores are within the tie tolerance (5%% or ≤ 1.0: %1$.1f vs %2$.1f), so FramePick reports a tie.</string>
     <string name="label_photo_a">Photo A</string>
     <string name="label_photo_b">Photo B</string>

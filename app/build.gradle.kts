@@ -38,7 +38,7 @@ android {
 
     lint {
         abortOnError = true
-        warningsAsErrors = false
+        warningsAsErrors = true
         checkDependencies = false
         disable += setOf("GradleDependency", "AndroidGradlePluginVersion")
     }
