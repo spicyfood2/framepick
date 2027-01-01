@@ -96,6 +96,22 @@ class MainActivityInstrumentedTest {
             onView(withId(R.id.btnSwapCandidates)).perform(scrollTo(), click())
             onView(withId(R.id.verdictText)).check(matches(withText(R.string.verdict_a_sharper)))
 
+            // Shared tap-to-select ROI updates region explanation, survives rotation, and resets cleanly.
+            onView(withId(R.id.btnResetRoi)).check(matches(not(isDisplayed())))
+            scenario.onActivity {
+                it.selectRoiForTest(SharpnessAnalyzer.RoiSelection(0.25f, 0.25f))
+            }
+            onView(withId(R.id.btnResetRoi)).check(matches(isDisplayed()))
+            onView(withId(R.id.explanationText)).check(matches(withText(containsString("128×128"))))
+
+            scenario.recreate()
+            onView(withId(R.id.btnResetRoi)).check(matches(isDisplayed()))
+            onView(withId(R.id.explanationText)).check(matches(withText(containsString("128×128"))))
+
+            onView(withId(R.id.btnResetRoi)).perform(scrollTo(), click())
+            onView(withId(R.id.btnResetRoi)).check(matches(not(isDisplayed())))
+            onView(withId(R.id.explanationText)).check(matches(withText(containsString("256×256"))))
+
             onView(withId(R.id.btnCompareAgain)).perform(scrollTo(), click())
             onView(withId(R.id.resultContainer)).check(matches(not(isDisplayed())))
             onView(withId(R.id.statusText)).check(matches(withText(R.string.status_ready)))

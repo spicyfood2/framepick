@@ -30,6 +30,7 @@ sealed interface ComparisonUiState {
         val first: ImageLoader.PreparedCandidate,
         val second: ImageLoader.PreparedCandidate,
         val result: SharpnessAnalyzer.ComparisonResult,
+        val roi: SharpnessAnalyzer.RoiSelection? = null,
     ) : ComparisonUiState
 
     data class Error(val kind: ErrorKind) : ComparisonUiState
@@ -129,7 +130,18 @@ class ComparisonViewModel : ViewModel() {
             first = current.second,
             second = current.first,
             result = ComparisonSwap.swapResult(current.result),
+            roi = current.roi,
         )
+    }
+
+    fun selectRoi(roi: SharpnessAnalyzer.RoiSelection?) {
+        val current = _uiState.value as? ComparisonUiState.Success ?: return
+        val updated = SharpnessAnalyzer.compare(
+            current.first.analysisImage,
+            current.second.analysisImage,
+            roi = roi,
+        )
+        _uiState.value = current.copy(result = updated, roi = roi)
     }
 
     fun reset() {

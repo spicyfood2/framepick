@@ -64,6 +64,10 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
+        ViewCompat.setAccessibilityHeading(binding.titleText, true)
+        ViewCompat.setAccessibilityHeading(binding.verdictText, true)
+        ViewCompat.setAccessibilityHeading(binding.cautionHeading, true)
+
         binding.btnTrySample.setOnClickListener {
             viewModel.runBuiltInSample(
                 resources = applicationContext.resources,
@@ -74,6 +78,9 @@ class MainActivity : AppCompatActivity() {
         binding.btnChoosePhotos.setOnClickListener { launchPhotoSelection() }
         binding.btnSwapCandidates.setOnClickListener { viewModel.swapCandidates() }
         binding.btnCompareAgain.setOnClickListener { viewModel.reset() }
+        binding.btnResetRoi.setOnClickListener { viewModel.selectRoi(null) }
+        binding.imageA.onRoiSelected = { roi -> viewModel.selectRoi(roi) }
+        binding.imageB.onRoiSelected = { roi -> viewModel.selectRoi(roi) }
 
         viewModel.uiState.observe(this) { state ->
             renderState(state)
@@ -97,6 +104,11 @@ class MainActivity : AppCompatActivity() {
     @VisibleForTesting
     internal fun handleSelectedUris(uris: List<Uri>) {
         viewModel.handleSelectedUris(applicationContext.contentResolver, uris)
+    }
+
+    @VisibleForTesting
+    internal fun selectRoiForTest(roi: SharpnessAnalyzer.RoiSelection?) {
+        viewModel.selectRoi(roi)
     }
 
     private fun renderState(state: ComparisonUiState) {
@@ -165,19 +177,33 @@ class MainActivity : AppCompatActivity() {
         val result = state.result
         binding.imageA.setImageBitmap(state.first.previewBitmap)
         binding.imageB.setImageBitmap(state.second.previewBitmap)
+        binding.imageA.setRoi(state.roi)
+        binding.imageB.setRoi(state.roi)
+        binding.btnResetRoi.visibility = if (state.roi != null) View.VISIBLE else View.GONE
+        binding.roiHintText.text = if (state.roi != null) {
+            getString(R.string.roi_active_hint)
+        } else {
+            getString(R.string.roi_default_hint)
+        }
         binding.scoreAText.text = getString(R.string.score_format, result.scoreA)
         binding.scoreBText.text = getString(R.string.score_format, result.scoreB)
+
+        val regionLabel = if (state.roi != null) {
+            getString(R.string.region_selected_roi)
+        } else {
+            getString(R.string.region_center_square)
+        }
 
         when (result.winner) {
             SharpnessAnalyzer.Winner.FIRST -> {
                 binding.verdictText.text = getString(R.string.verdict_a_sharper)
                 binding.explanationText.text =
-                    getString(R.string.explanation_a_sharper, result.scoreA, result.scoreB)
+                    getString(R.string.explanation_a_sharper, result.scoreA, result.scoreB, regionLabel)
             }
             SharpnessAnalyzer.Winner.SECOND -> {
                 binding.verdictText.text = getString(R.string.verdict_b_sharper)
                 binding.explanationText.text =
-                    getString(R.string.explanation_b_sharper, result.scoreB, result.scoreA)
+                    getString(R.string.explanation_b_sharper, result.scoreB, result.scoreA, regionLabel)
             }
             SharpnessAnalyzer.Winner.TIE -> {
                 binding.verdictText.text = getString(R.string.verdict_tie)
@@ -190,6 +216,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun clearPreviewBitmaps() {
+        binding.imageA.setRoi(null)
+        binding.imageB.setRoi(null)
         binding.imageA.setImageDrawable(null)
         binding.imageB.setImageDrawable(null)
     }
@@ -199,5 +227,6 @@ class MainActivity : AppCompatActivity() {
         binding.btnChoosePhotos.isEnabled = enabled
         binding.btnSwapCandidates.isEnabled = enabled
         binding.btnCompareAgain.isEnabled = enabled
+        binding.btnResetRoi.isEnabled = enabled
     }
 }
