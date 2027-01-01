@@ -8,6 +8,7 @@ import android.graphics.Matrix
 import android.net.Uri
 import androidx.annotation.DrawableRes
 import androidx.annotation.VisibleForTesting
+import androidx.core.graphics.scale
 import androidx.exifinterface.media.ExifInterface
 import io.github.spicyfood2.framepick.analysis.SharpnessAnalyzer
 import java.io.BufferedInputStream
@@ -160,7 +161,7 @@ object ImageLoader {
             val offsetY = (source.height - side) / 2
             cropped = Bitmap.createBitmap(source, offsetX, offsetY, side, side)
             val analysisSize = SharpnessAnalyzer.ANALYSIS_SIZE
-            scaled = Bitmap.createScaledBitmap(cropped, analysisSize, analysisSize, true)
+            scaled = cropped.scale(analysisSize, analysisSize)
 
             val argb = IntArray(analysisSize * analysisSize)
             scaled.getPixels(argb, 0, analysisSize, 0, 0, analysisSize, analysisSize)

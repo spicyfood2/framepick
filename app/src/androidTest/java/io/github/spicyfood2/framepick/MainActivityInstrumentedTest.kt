@@ -1,11 +1,11 @@
 package io.github.spicyfood2.framepick
 
-import android.graphics.Bitmap
 import android.graphics.Color
-import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.View
+import androidx.core.graphics.createBitmap
+import androidx.core.net.toUri
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
@@ -127,7 +127,7 @@ class MainActivityInstrumentedTest {
 
             // 2. Wrong count (1 photo)
             scenario.onActivity {
-                it.handleSelectedUris(listOf(Uri.parse("content://io.github.spicyfood2.framepick.invalid/one")))
+                it.handleSelectedUris(listOf("content://io.github.spicyfood2.framepick.invalid/one".toUri()))
             }
             onView(withId(R.id.statusText)).check(matches(withText(containsString("received 1"))))
 
@@ -135,8 +135,8 @@ class MainActivityInstrumentedTest {
             scenario.onActivity {
                 it.handleSelectedUris(
                     listOf(
-                        Uri.parse("content://io.github.spicyfood2.framepick.invalid/a"),
-                        Uri.parse("content://io.github.spicyfood2.framepick.invalid/b"),
+                        "content://io.github.spicyfood2.framepick.invalid/a".toUri(),
+                        "content://io.github.spicyfood2.framepick.invalid/b".toUri(),
                     ),
                 )
             }
@@ -148,7 +148,7 @@ class MainActivityInstrumentedTest {
 
     @Test
     fun prepareBitmapHandlesNonSquare256pxAndSquare256pxWithoutRecycleCrash() {
-        val nonSquare256 = Bitmap.createBitmap(400, 256, Bitmap.Config.ARGB_8888)
+        val nonSquare256 = createBitmap(400, 256)
         nonSquare256.eraseColor(Color.DKGRAY)
         val cand1 = ImageLoader.prepareBitmap(nonSquare256)
         assertFalse(cand1.previewBitmap.isRecycled)
@@ -156,7 +156,7 @@ class MainActivityInstrumentedTest {
         assertEquals(SharpnessAnalyzer.ANALYSIS_SIZE, cand1.analysisImage.height)
         cand1.previewBitmap.recycle()
 
-        val square256 = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+        val square256 = createBitmap(256, 256)
         square256.eraseColor(Color.GRAY)
         val cand2 = ImageLoader.prepareBitmap(square256)
         assertFalse(cand2.previewBitmap.isRecycled)

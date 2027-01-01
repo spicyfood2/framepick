@@ -2,7 +2,6 @@
 <resources>
     <style name="Theme.FramePick" parent="Theme.Material3.Dark.NoActionBar">
         <item name="android:windowBackground">@color/bg_primary</item>
-        <item name="android:statusBarColor">@color/bg_primary</item>
         <item name="colorPrimary">@color/accent_violet</item>
         <item name="colorOnPrimary">@color/text_on_accent</item>
         <item name="colorSecondary">@color/accent_mint</item>
