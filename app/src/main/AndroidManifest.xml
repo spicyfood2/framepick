@@ -5,6 +5,7 @@
     <!-- Intentionally zero permissions: no INTERNET, no READ_MEDIA_IMAGES, no storage access. -->
     <application
         android:allowBackup="false"
+        android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher_framepick"
         android:label="@string/app_name"

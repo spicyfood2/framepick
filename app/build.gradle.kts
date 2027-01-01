@@ -40,6 +40,8 @@ android {
         abortOnError = true
         warningsAsErrors = true
         checkDependencies = false
+        textReport = true
+        textOutput = file("build/reports/lint-results-debug.txt")
         disable += setOf("GradleDependency", "AndroidGradlePluginVersion")
     }
 }
