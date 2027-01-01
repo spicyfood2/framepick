@@ -10,6 +10,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.VisibleForTesting
 import androidx.exifinterface.media.ExifInterface
 import io.github.spicyfood2.framepick.analysis.SharpnessAnalyzer
+import java.io.BufferedInputStream
 import java.io.IOException
 import kotlin.math.min
 
@@ -23,6 +24,7 @@ import kotlin.math.min
 object ImageLoader {
 
     private const val MAX_DECODE_SIDE: Int = 1024
+    private const val HEADER_BUFFER_BYTES: Int = 128 * 1024
 
     data class PreparedCandidate(
         val previewBitmap: Bitmap,
@@ -45,9 +47,24 @@ object ImageLoader {
         }
 
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        var orientation: Int? = null
         try {
-            resolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, bounds)
+            resolver.openInputStream(uri)?.use { rawStream ->
+                val buffered = BufferedInputStream(rawStream, HEADER_BUFFER_BYTES)
+                buffered.mark(HEADER_BUFFER_BYTES)
+                BitmapFactory.decodeStream(buffered, null, bounds)
+                // Rewind the bounded header buffer to read EXIF without a third ContentResolver open.
+                orientation = try {
+                    buffered.reset()
+                    ExifInterface(buffered).getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION,
+                        ExifInterface.ORIENTATION_NORMAL,
+                    )
+                } catch (_: IOException) {
+                    null
+                } catch (_: Exception) {
+                    ExifInterface.ORIENTATION_NORMAL
+                }
             } ?: throw IOException("Selected item could not be opened locally.")
         } catch (err: IOException) {
             throw err
@@ -61,6 +78,8 @@ object ImageLoader {
             throw IOException("Unsupported or unreadable image format.")
         }
 
+        val resolvedOrientation = orientation ?: readExifOrientation(resolver, uri)
+
         val decodeOpts = BitmapFactory.Options().apply {
             inSampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, MAX_DECODE_SIDE)
             inPreferredConfig = Bitmap.Config.ARGB_8888
@@ -73,9 +92,8 @@ object ImageLoader {
             null
         } ?: throw IOException("Failed to decode image pixels offline.")
 
-        val orientation = readExifOrientation(resolver, uri)
         val oriented = try {
-            applyOrientation(decoded, orientation)
+            applyOrientation(decoded, resolvedOrientation)
         } catch (err: Exception) {
             if (!decoded.isRecycled) decoded.recycle()
             throw IOException("Failed to apply image orientation.", err)
