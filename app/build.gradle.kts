@@ -42,7 +42,8 @@ android {
         checkDependencies = false
         textReport = true
         textOutput = file("build/reports/lint-results-debug.txt")
-        disable += setOf("GradleDependency", "AndroidGradlePluginVersion")
+        // Ignore upstream version-drift checks; AGP 8.7.3 caps compileSdk/targetSdk at API 35.
+        disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "OldTargetApi")
     }
 }
 
